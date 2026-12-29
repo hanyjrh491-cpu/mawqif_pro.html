@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>نظام الموقف اليومي المطور — الفرقة الثالثة طوارئ</title>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --bg: #0a120e;
+      --card: #132019;
+      --card-2: #192a21;
+      --green: #1e4d35;
+      --green-light: #28704a;
+      --maroon: #7a1c24;
+      --gold: #d4af37;
+      --gold-soft: rgba(212, 175, 55, 0.25);
+      --text: #f4f0e6;
+      --muted: #aebcb4;
+      --danger: #b82b37;
+      --warn: #d99b26;
+      --ok: #2ca35f;
+    }
+    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
+    body {
+      margin: 0;
+      padding: 14px;
+      background: radial-gradient(circle at top, #182b20 0%, #09100c 70%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    .wrap { max-width: 1080px; margin: 0 auto; }
+
+    /* الترويسة */
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: linear-gradient(135deg, var(--green), #10261a);
+      border: 2px solid var(--gold);
+      border-radius: 14px;
+      padding: 16px 20px;
+      margin-bottom: 14px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+    }
+    .header-title h1 { margin: 0; font-size: 1.35rem; color: var(--gold); }
+    .header-title p { margin: 4px 0 0; font-size: 0.9rem; color: var(--text); opacity: 0.95; }
+    .header-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 190px;
+    }
+    .header-meta label { font-size: 0.78rem; color: var(--gold); }
+    .header-meta input {
+      padding: 7px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--gold);
+      background: #0c1611;
+      color: var(--text);
+      font-size: 0.88rem;
+    }
+
+    /* الإحصائيات */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .stat {
+      background: var(--card);
+      border: 1px solid var(--gold-soft);
+      border-top: 3px solid var(--gold);
+      border-radius: 10px;
+      padding: 12px 10px;
+      text-align: center;
+    }
+    .stat span { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 4px; }
+    .stat strong { font-size: 1.4rem; color: var(--gold); }
+    .progress-bg {
+      width: 100%;
+      height: 8px;
+      background: #0b140f;
+      border-radius: 6px;
+      overflow: hidden;
+      margin-top: 6px;
+    }
+    .progress-fill { height: 100%; width: 0%; background: var(--ok); transition: width 0.3s; }
+
+    /* البطاقات */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--gold-soft);
+      border-radius: 12px;
+      padding: 15px;
+      margin-bottom: 14px;
+    }
+    .card-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border-bottom: 1px solid rgba(212,175,55,0.2);
+      padding-bottom: 8px;
+      margin-bottom: 12px;
+    }
+    .card-head h2 { margin: 0; font-size: 1.02rem; color: var(--gold); }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 10px;
+    }
+    label { font-size: 0.8rem; color: var(--muted); display: block; margin-bottom: 4px; }
+    input, textarea {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid #355242;
+      background: #0c1611;
+      color: var(--text);
+      font-size: 0.9rem;
+    }
+    input:focus, textarea:focus { outline: none; border-color: var(--gold); }
+
+    /* الأزرار */
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    button, .file-btn {
+      padding: 9px 14px;
+      border: none;
+      border-radius: 8px;
+      font-weight: bold;
+      cursor: pointer;
+      font-size: 0.86rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: transform 0.12s, opacity 0.2s;
+    }
+    button:active { transform: scale(0.97); }
+    button:hover, .file-btn:hover { opacity: 0.9; }
+    .btn-gold { background: var(--gold); color: #111; }
+    .btn-green { background: var(--green-light); color: #fff; }
+    .btn-maroon { background: var(--maroon); color: #fff; }
+    .btn-wa { background: #1e8a4c; color: #fff; }
+    .btn-dark { background: #26382e; color: var(--text); border: 1px solid #3c5949; }
+
+    /* الجدول */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+    th, td { border: 1px solid #2b4235; padding: 8px 6px; text-align: center; white-space: nowrap; }
+    th { background: var(--maroon); color: var(--gold); }
+    tr:nth-child(even) { background: rgba(255,255,255,0.025); }
+    tr.total-row { background: rgba(212,175,55,0.12); font-weight: bold; color: var(--gold); }
+    .badge {
+      padding: 3px 8px;
+      border-radius: 12px;
+      font-size: 0.78rem;
+      font-weight: bold;
+      display: inline-block;
+    }
+    .b-ok { background: rgba(44,163,95,0.2); color: #5ce096; border: 1px solid #2ca35f; }
+    .b-warn { background: rgba(217,155,38,0.2); color: #f5c35e; border: 1px solid #d99b26; }
+    .b-bad { background: rgba(184,43,55,0.25); color: #ff8c95; border: 1px solid #b82b37; }
+    .mini-btn { padding: 4px 8px; font-size: 0.76rem; border-radius: 6px; }
+
+    .report-box {
+      min-height: 170px;
+      line-height: 1.65;
+      resize: vertical;
+    }
+
+    /* الأرشيف */
+    .archive-list { display: flex; flex-wrap: wrap; gap: 8px; }
+    .archive-chip {
+      background: var(--card-2);
+      border: 1px solid #355242;
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .footer { text-align: center; font-size: 0.8rem; color: var(--muted); margin: 14px 0 6px; }
+    .print-only { display: none; }
+
+    /* تنسيق الطباعة الرسمية */
+    @media print {
+      body { background: #fff; color: #000; padding: 0; }
+      .no-print { display: none !important; }
+      .print-only { display: block; margin-top: 28px; }
+      .header { background: #fff; border: 2px solid #000; box-shadow: none; }
+      .header-title h1, .header-title p, .stat strong, .card-head h2 { color: #000 !important; }
+      .card, .stat { background: #fff; border: 1px solid #000; }
+      th { background: #eee !important; color: #000 !important; }
+      th, td { border: 1px solid #000; color: #000; }
+      .badge { border: none; color: #000; background: none; }
+      .sig-row { display: flex; justify-content: space-between; margin-top: 40px; font-weight: bold; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <!-- الترويسة -->
+    <div class="header">
+      <div class="header-title">
+        <h1>الجمهورية اليمنية — قوات الطوارئ اليمنية</h1>
+        <p>الفرقة الثالثة / اللواء الثاني — نظام الموقف اليومي المطور</p>
+      </div>
+      <div class="header-meta">
+        <label>تاريخ الموقف</label>
+        <input type="date" id="reportDate" onchange="render()" />
+      </div>
+    </div>
+
+    <!-- الإحصائيات العامة -->
+    <div class="stats">
+      <div class="stat"><span>القوة الكلية</span><strong id="sTotal">0</strong></div>
+      <div class="stat"><span>الحاضرون</span><strong id="sPresent">0</strong></div>
+      <div class="stat"><span>المأمورية</span><strong id="sTask">0</strong></div>
+      <div class="stat"><span>الإجازات</span><strong id="sLeave">0</strong></div>
+      <div class="stat"><span>مرضى / جرحى</span><strong id="sSick">0</strong></div>
+      <div class="stat"><span>الغائبون</span><strong id="sAbsent">0</strong></div>
+      <div class="stat">
+        <span>نسبة الجاهزية</span>
+        <strong id="sRate">0%</strong>
+        <div class="progress-bg"><div class="progress-fill" id="rateBar"></div></div>
+      </div>
+    </div>
+
+    <!-- نموذج الإضافة والتعديل -->
+    <div class="card no-print">
+      <div class="card-head">
+        <h2 id="formTitle">إضافة وحدة جديدة (كتيبة / سرية / فصيلة)</h2>
+        <button class="btn-dark mini-btn" id="cancelEditBtn" style="display:none;" onclick="cancelEdit()">إلغاء التعديل</button>
+      </div>
+      <div class="grid">
+        <div style="grid-column: span 2;">
+          <label>اسم الوحدة</label>
+          <input id="unitName" placeholder="مثال: السرية الأولى - كتيبة 1" />
+        </div>
+        <div><label>حاضر</label><input type="number" id="present" min="0" value="0" /></div>
+        <div><label>مأمورية</label><input type="number" id="task" min="0" value="0" /></div>
+        <div><label>إجازة</label><input type="number" id="leave" min="0" value="0" /></div>
+        <div><label>مريض / جريح</label><input type="number" id="sick" min="0" value="0" /></div>
+        <div><label>غائب</label><input type="number" id="absent" min="0" value="0" /></div>
+        <div style="grid-column: span 2;">
+          <label>ملاحظات (اختياري)</label>
+          <input id="notes" placeholder="أي ملاحظة حول الوحدة..." />
+        </div>
+      </div>
+      <div class="actions">
+        <button class="btn-gold" id="submitBtn" onclick="saveUnit()">➕ إضافة الوحدة</button>
+        <button class="btn-green" onclick="exportExcel()">📊 تصدير Excel</button>
+        <label class="file-btn btn-dark">
+          📂 استيراد Excel
+          <input type="file" id="importExcelFile" accept=".xlsx,.xls" hidden />
+        </label>
+        <button class="btn-dark" onclick="saveToArchive()">💾 حفظ في الأرشيف</button>
+        <button class="btn-dark" onclick="window.print()">🖨️ طباعة رسمية</button>
+        <button class="btn-maroon" onclick="clearAll()">🗑️ مسح الكل</button>
+      </div>
+    </div>
+
+    <!-- جدول الموقف -->
+    <div class="card">
+      <div class="card-head">
+        <h2>جدول الموقف التفصيلي</h2>
+        <input id="searchInput" class="no-print" placeholder="🔍 ابحث عن وحدة..." oninput="render()" style="max-width:220px;" />
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>م</th>
+              <th>الوحدة</th>
+              <th>القوة</th>
+              <th>حاضر</th>
+              <th>مأمورية</th>
+              <th>إجازة</th>
+              <th>مريض</th>
+              <th>غائب</th>
+              <th>الجاهزية</th>
+              <th>ملاحظات</th>
+              <th class="no-print">إجراء</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+
+      <!-- توقيعات الطباعة فقط -->
+      <div class="print-only">
+        <div class="sig-row">
+          <div>معد الكشف<br><br>هاني جعره</div>
+          <div>ركن القوى البشرية<br><br>....................</div>
+          <div>قائد اللواء / الفرقة<br><br>....................</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- التقرير الجاهز للواتساب -->
+    <div class="card no-print">
+      <div class="card-head">
+        <h2>التقرير الرسمي الجاهز للإرسال عبر واتساب</h2>
+      </div>
+      <textarea id="reportText" class="report-box" readonly></textarea>
+      <div class="actions">
+        <button class="btn-gold" onclick="copyReport()">📋 نسخ التقرير</button>
+        <button class="btn-wa" onclick="sendWhatsApp()">📲 إرسال عبر واتساب</button>
+      </div>
+    </div>
+
+    <!-- الأرشيف -->
+    <div class="card no-print" id="archiveCard" style="display:none;">
+      <div class="card-head">
+        <h2>أرشيف المواقف اليومية المحفوظة</h2>
+      </div>
+      <div class="archive-list" id="archiveList"></div>
+    </div>
+
+    <div class="footer">من إعداد وتصميم هاني جعره</div>
+  </div>
+
+  <script>
+    const DATA_KEY = 'efy_mawqif_pro_v2';
+    const ARCHIVE_KEY = 'efy_mawqif_archive_v2';
+    let units = JSON.parse(localStorage.getItem(DATA_KEY) || '[]');
+    let archive = JSON.parse(localStorage.getItem(ARCHIVE_KEY) || '[]');
+    let editIndex = -1;
+
+    // ضبط تاريخ اليوم افتراضياً
+    const dateInput = document.getElementById('reportDate');
+    dateInput.value = new Date().toISOString().split('T')[0];
+
+    function persist() {
+      localStorage.setItem(DATA_KEY, JSON.stringify(units));
+      localStorage.setItem(ARCHIVE_KEY, JSON.stringify(archive));
+      render();
+    }
+
+    function saveUnit() {
+      const name = document.getElementById('unitName').value.trim();
+      if (!name) return alert('الرجاء كتابة اسم الوحدة أولاً');
+
+      const record = {
+        name,
+        present: +document.getElementById('present').value || 0,
+        task: +document.getElementById('task').value || 0,
+        leave: +document.getElementById('leave').value || 0,
+        sick: +document.getElementById('sick').value || 0,
+        absent: +document.getElementById('absent').value || 0,
+        notes: document.getElementById('notes').value.trim()
+      };
+
+      if (editIndex >= 0) {
+        units[editIndex] = record;
+        cancelEdit();
+      } else {
+        units.push(record);
+        resetForm();
+      }
+      persist();
+    }
+
+    function editUnit(i) {
+      const u = units[i];
+      editIndex = i;
+      document.getElementById('unitName').value = u.name;
+      document.getElementById('present').value = u.present;
+      document.getElementById('task').value = u.task;
+      document.getElementById('leave').value = u.leave;
+      document.getElementById('sick').value = u.sick;
+      document.getElementById('absent').value = u.absent;
+      document.getElementById('notes').value = u.notes || '';
+      document.getElementById('formTitle').textContent = `تعديل بيانات: ${u.name}`;
+      document.getElementById('submitBtn').textContent = '💾 حفظ التعديل';
+      document.getElementById('cancelEditBtn').style.display = 'inline-flex';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function cancelEdit() {
+      editIndex = -1;
+      resetForm();
+      document.getElementById('formTitle').textContent = 'إضافة وحدة جديدة (كتيبة / سرية / فصيلة)';
+      document.getElementById('submitBtn').textContent = '➕ إضافة الوحدة';
+      document.getElementById('cancelEditBtn').style.display = 'none';
+    }
+
+    function resetForm() {
+      ['unitName', 'notes'].forEach(id => document.getElementById(id).value = '');
+      ['present', 'task', 'leave', 'sick', 'absent'].forEach(id => document.getElementById(id).value = 0);
+    }
+
+    function delUnit(i) {
+      if (confirm(`هل تريد حذف "${units[i].name}"؟`)) {
+        units.splice(i, 1);
+        if (editIndex === i) cancelEdit();
+        persist();
+      }
+    }
+
+    function clearAll() {
+      if (confirm('هل أنت متأكد من مسح جميع الوحدات من الموقف الحالي؟')) {
+        units = [];
+        cancelEdit();
+        persist();
+      }
+    }
+
+    function badgeClass(rate) {
+      if (rate >= 85) return 'b-ok';
+      if (rate >= 65) return 'b-warn';
+      return 'b-bad';
+    }
+
+    function render() {
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      const tbody = document.getElementById('tbody');
+      tbody.innerHTML = '';
+
+      let tTotal = 0, tPresent = 0, tTask = 0, tLeave = 0, tSick = 0, tAbsent = 0;
+
+      units.forEach((u, i) => {
+        const total = u.present + u.task + u.leave + u.sick + u.absent;
+        const rate = total ? Math.round(((u.present + u.task) / total) * 100) : 0;
+        tTotal += total; tPresent += u.present; tTask += u.task;
+        tLeave += u.leave; tSick += u.sick; tAbsent += u.absent;
+
+        if (q && !u.name.toLowerCase().includes(q)) return;
+
+        tbody.innerHTML += `
+          <tr>
+            <td>${i + 1}</td>
+            <td><strong>${u.name}</strong></td>
+            <td><strong>${total}</strong></td>
+            <td>${u.present}</td>
+            <td>${u.task}</td>
+            <td>${u.leave}</td>
+            <td>${u.sick}</td>
+            <td>${u.absent}</td>
+            <td><span class="badge ${badgeClass(rate)}">${rate}%</span></td>
+            <td>${u.notes || '-'}</td>
+            <td class="no-print">
+              <button class="btn-dark mini-btn" onclick="editUnit(${i})">تعديل</button>
+              <button class="btn-maroon mini-btn" onclick="delUnit(${i})">حذف</button>
+            </td>
+          </tr>`;
+      });
+
+      const allRate = tTotal ? Math.round(((tPresent + tTask) / tTotal) * 100) : 0;
+      if (units.length) {
+        tbody.innerHTML += `
+          <tr class="total-row">
+            <td colspan="2">الإجمالي الكلي</td>
+            <td>${tTotal}</td>
+            <td>${tPresent}</td>
+            <td>${tTask}</td>
+            <td>${tLeave}</td>
+            <td>${tSick}</td>
+            <td>${tAbsent}</td>
+            <td>${allRate}%</td>
+            <td colspan="2"></td>
+          </tr>`;
+      }
+
+      document.getElementById('sTotal').textContent = tTotal;
+      document.getElementById('sPresent').textContent = tPresent;
+      document.getElementById('sTask').textContent = tTask;
+      document.getElementById('sLeave').textContent = tLeave;
+      document.getElementById('sSick').textContent = tSick;
+      document.getElementById('sAbsent').textContent = tAbsent;
+      document.getElementById('sRate').textContent = allRate + '%';
+
+      const bar = document.getElementById('rateBar');
+      bar.style.width = allRate + '%';
+      bar.style.background = allRate >= 85 ? 'var(--ok)' : allRate >= 65 ? 'var(--warn)' : 'var(--danger)';
+
+      // بناء نص التقرير
+      const dateStr = dateInput.value || new Date().toISOString().split('T')[0];
+      let txt = `*بسم الله الرحمن الرحيم*\n`;
+      txt += `*الجمهورية اليمنية — قوات الطوارئ اليمنية*\n`;
+      txt += `*الفرقة الثالثة / اللواء الثاني — الموقف اليومي*\n`;
+      txt += `📅 التاريخ: ${dateStr}\n`;
+      txt += `━━━━━━━━━━━━━━\n`;
+      txt += `▪️ إجمالي القوة: ${tTotal}\n`;
+      txt += `▪️ حاضر: ${tPresent}\n`;
+      txt += `▪️ مأمورية: ${tTask}\n`;
+      txt += `▪️ إجازة: ${tLeave}\n`;
+      txt += `▪️ مريض / جريح: ${tSick}\n`;
+      txt += `▪️ غائب: ${tAbsent}\n`;
+      txt += `✅ نسبة الجاهزية: ${allRate}%\n`;
+      if (units.length) {
+        txt += `━━━━━━━━━━━━━━\n*التفصيل حسب الوحدات:*\n`;
+        units.forEach(u => {
+          const tot = u.present + u.task + u.leave + u.sick + u.absent;
+          const r = tot ? Math.round(((u.present + u.task) / tot) * 100) : 0;
+          txt += `- ${u.name}: قوة(${tot}) | حاضر(${u.present}) | مأمورية(${u.task}) | إجازة(${u.leave}) | غياب(${u.absent}) [${r}%]\n`;
+        });
+      }
+      txt += `━━━━━━━━━━━━━━\nإعداد: هاني جعره`;
+      document.getElementById('reportText').value = txt;
+
+      renderArchive();
+    }
+
+    // الأرشيف
+    function saveToArchive() {
+      if (!units.length) return alert('لا توجد بيانات لحفظها في الأرشيف');
+      const d = dateInput.value || new Date().toISOString().split('T')[0];
+      archive = archive.filter(a => a.date !== d);
+      archive.unshift({ date: d, data: JSON.parse(JSON.stringify(units)) });
+      if (archive.length > 15) archive.pop();
+      persist();
+      alert(`تم حفظ موقف تاريخ ${d} في الأرشيف.`);
+    }
+
+    function loadArchive(i) {
+      if (confirm(`استرجاع موقف تاريخ ${archive[i].date}؟`)) {
+        dateInput.value = archive[i].date;
+        units = JSON.parse(JSON.stringify(archive[i].data));
+        persist();
+      }
+    }
+
+    function delArchive(i) {
+      archive.splice(i, 1);
+      persist();
+    }
+
+    function renderArchive() {
+      const card = document.getElementById('archiveCard');
+      const list = document.getElementById('archiveList');
+      if (!archive.length) { card.style.display = 'none'; return; }
+      card.style.display = 'block';
+      list.innerHTML = archive.map((a, i) => `
+        <div class="archive-chip">
+          <span>📅 ${a.date} (${a.data.length} وحدات)</span>
+          <button class="btn-green mini-btn" onclick="loadArchive(${i})">عرض</button>
+          <button class="btn-maroon mini-btn" onclick="delArchive(${i})">×</button>
+        </div>
+      `).join('');
+    }
+
+    function copyReport() {
+      const box = document.getElementById('reportText');
+      box.select();
+      navigator.clipboard.writeText(box.value);
+      alert('تم نسخ التقرير جاهز للإرسال!');
+    }
+
+    function sendWhatsApp() {
+      const txt = encodeURIComponent(document.getElementById('reportText').value);
+      window.open(`https://wa.me/?text=${txt}`, '_blank');
+    }
+
+    function exportExcel() {
+      if (!units.length) return alert('لا توجد بيانات لتصديرها');
+      const rows = units.map((u, i) => {
+        const tot = u.present + u.task + u.leave + u.sick + u.absent;
+        return {
+          'م': i + 1,
+          'الوحدة': u.name,
+          'القوة الكلية': tot,
+          'حاضر': u.present,
+          'مأمورية': u.task,
+          'إجازة': u.leave,
+          'مريض/جريح': u.sick,
+          'غائب': u.absent,
+          'الجاهزية %': tot ? Math.round(((u.present + u.task) / tot) * 100) : 0,
+          'ملاحظات': u.notes || ''
+        };
+      });
+      const ws = XLSX.utils.json_to_sheet(rows);
+      ws['!cols'] = [{wch:5},{wch:22},{wch:12},{wch:10},{wch:10},{wch:10},{wch:12},{wch:10},{wch:12},{wch:24}];
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'الموقف اليومي');
+      XLSX.writeFile(wb, `الموقف_اليومي_${dateInput.value}.xlsx`);
+    }
+
+    // استيراد من Excel
+    document.getElementById('importExcelFile').addEventListener('change', function(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(evt) {
+        const wb = XLSX.read(new Uint8Array(evt.target.result), { type: 'array' });
+        const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
+        if (!rows.length) return alert('الملف فارغ');
+        units = rows.map(r => ({
+          name: r['الوحدة'] || r['الاسم'] || 'وحدة',
+          present: +r['حاضر'] || 0,
+          task: +r['مأمورية'] || 0,
+          leave: +r['إجازة'] || 0,
+          sick: +(r['مريض/جريح'] || r['مريض']) || 0,
+          absent: +r['غائب'] || 0,
+          notes: r['ملاحظات'] || ''
+        }));
+        persist();
+        alert(`تم استيراد ${units.length} وحدة بنجاح.`);
+      };
+      reader.readAsArrayBuffer(file);
+    });
+
+    render();
+  </script>
+</body>
+</html>
